@@ -18,13 +18,14 @@
 	let code: string = $state('-');
 	let timeRemaining: number | undefined = $state();
 	let copiedToClipboard = $state(false);
+	let currentTimeSlot: number | undefined = $state();
 
 	// The event handler to copy the contents of the clicked element (i.e. the
 	// 2FA code) to the clipboard
 	async function copyCodeToClipboard(event: Event) {
 		event.preventDefault();
-		const element = event.currentTarget as HTMLElement;
-		await navigator.clipboard.writeText(element.innerText);
+		// Copy directly from state to avoid DOM reads
+		await navigator.clipboard.writeText(code);
 		copiedToClipboard = true;
 		setTimeout(() => {
 			copiedToClipboard = false;
@@ -34,6 +35,10 @@
 	// Calculate the number of seconds remaining before the 2FA code expires
 	function calculateTimeRemaining() {
 		return TIME_STEP - ((Date.now() / 1000) % TIME_STEP);
+	}
+
+	function getCurrentTimeSlot() {
+		return Math.floor(Date.now() / 1000 / TIME_STEP);
 	}
 
 	// Normalize the supplied TOTP secret by removing any whitespace; the TOTP
@@ -52,13 +57,24 @@
 		timeRemaining = calculateTimeRemaining();
 	}
 
+	function tick() {
+		// Always update countdown frequently for smooth UI
+		timeRemaining = calculateTimeRemaining();
+		// Only regenerate code when we cross into a new 30s time slot
+		const slot = getCurrentTimeSlot();
+		if (slot !== currentTimeSlot && secret) {
+			currentTimeSlot = slot;
+			generateCode(secret);
+		}
+	}
+
 	let timer: ReturnType<typeof setInterval>;
 
 	// Re-render the 2FA code on a regular interval to re-calculate the time
 	// remaining
 	$effect(() => {
 		timer = setInterval(() => {
-			generateCode(secret);
+			tick();
 		}, VERIFY_DELAY);
 		return () => {
 			// Cancel the internal timer when the component is unmounted
@@ -68,7 +84,13 @@
 
 	// Immediately regenerate code whenever secret changes
 	$effect(() => {
-		generateCode(secret);
+		currentTimeSlot = getCurrentTimeSlot();
+		if (secret) {
+			generateCode(secret);
+		} else {
+			code = '-';
+			timeRemaining = undefined;
+		}
 	});
 </script>
 
@@ -95,7 +117,10 @@
 			{#if timeRemaining}
 				<div
 					class="code-countdown-bar"
-					style:--percent-time-remaining={Math.ceil(timeRemaining || 0) / TIME_STEP}
+					style:--percent-time-remaining={Math.max(
+						0,
+						Math.min(TIME_STEP, timeRemaining || 0)
+					) / TIME_STEP}
 				></div>
 			{:else}
 				<div class="code-countdown-bar"></div>
