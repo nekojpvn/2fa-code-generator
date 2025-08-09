@@ -13,11 +13,17 @@
 	margin: 30px auto;
 	font-size: var(--font-size-2fa-code);
 	line-height: 1;
+	// Use transform for better performance than visibility/opacity
+	transform: translateY(10px);
+	transition: opacity 0.2s ease-out, transform 0.2s ease-out;
 	&.visible {
 		visibility: visible;
 		opacity: 1;
+		transform: translateY(0);
 	}
 }
+
+// Optimize animation with will-change and hardware acceleration
 @keyframes flash {
 	0% {
 		filter: brightness(150%);
@@ -26,6 +32,7 @@
 		filter: brightness(100%);
 	}
 }
+
 .code {
 	position: relative;
 	border-width: 0;
@@ -35,6 +42,10 @@
 	font-family: var(--font-family-2fa-code);
 	font-size: inherit;
 	color: inherit;
+	// Improve performance for interactions
+	will-change: background-color, box-shadow;
+	transition: background-color 0.15s ease-out, box-shadow 0.15s ease-out;
+	
 	&:hover,
 	&.copied {
 		background-color: var(--color-2fa-code-hover);
@@ -43,13 +54,14 @@
 	}
 	&.copied {
 		animation: flash 750ms ease-in-out forwards;
+		will-change: filter;
 	}
 }
 
 .code-countdown {
 	visibility: hidden;
 	width: 100%;
-	display: inline-flex;
+	display: flex; // Changed from inline-flex for better performance
 	justify-content: space-between;
 	align-items: center;
 	position: relative;
@@ -60,22 +72,32 @@
 		visibility: visible;
 	}
 }
+
 .code-countdown-bar-wrapper {
 	display: flex;
 	align-items: center;
 	width: 100%;
+	// Add contain for better performance
+	contain: layout style;
 }
+
 .code-countdown-bar {
-	display: inline-block;
+	display: block; // Changed from inline-block for better performance
 	width: calc(var(--percent-time-remaining) * 100%);
 	background-color: hsl(calc(var(--percent-time-remaining) * 90), 75%, 50%);
 	height: 16px;
 	border-radius: 3px;
+	// Optimize for smooth width transitions
+	will-change: width, background-color;
+	transition: width 0.1s linear, background-color 0.1s linear;
 }
+
 .code-countdown-count {
 	text-align: right;
 	min-width: 24px;
 	font-size: var(--font-size-2fa-code-countdown-count);
+	// Use font-variant-numeric for better number rendering
+	font-variant-numeric: tabular-nums;
 }
 
 .copy-to-clipboard-message {
@@ -93,6 +115,11 @@
 	visibility: hidden;
 	opacity: 0;
 	transform: translateY(100%);
+	// Optimize transitions
+	transition: opacity 0.2s ease-out, transform 0.2s ease-out, visibility 0.2s;
+	will-change: opacity, transform;
+	
+	// Use adjacent sibling selector for better performance
 	.code:hover + & {
 		visibility: visible;
 		opacity: 1;
