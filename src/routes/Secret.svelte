@@ -1,21 +1,36 @@
 <script lang="ts">
-	
 	interface Props {
 		value: string;
-		// Whether or not the actual secret is shown within the input
 		reveal?: boolean;
 	}
 
 	let { value = $bindable(), reveal = false }: Props = $props();
 
-	// Svelte prohibits us from binding to the input's `value` attribute
-	// directly because the input type is not static (see
-	// <https://stackoverflow.com/a/57393751/560642>); to fix this, we can
-	// simply listen for the input's `input` event and update the variable
-	// accordingly
+	// Debounced input handler for better performance
+	let inputTimeout: ReturnType<typeof setTimeout> | undefined;
+
 	function updateValue(event: Event & { currentTarget: HTMLInputElement }) {
-		value = event.currentTarget.value;
+		const newValue = event.currentTarget.value;
+
+		// Clear existing timeout
+		if (inputTimeout) {
+			clearTimeout(inputTimeout);
+		}
+
+		// Debounce the update to avoid excessive re-renders
+		inputTimeout = setTimeout(() => {
+			value = newValue;
+		}, 100);
 	}
+
+	// Cleanup timeout when component unmounts
+	$effect(() => {
+		return () => {
+			if (inputTimeout) {
+				clearTimeout(inputTimeout);
+			}
+		};
+	});
 </script>
 
 <label for="secret">Secret:</label>
@@ -26,4 +41,10 @@
 	placeholder="Your 2FA secret"
 	{value}
 	oninput={updateValue}
+	autocomplete="off"
+	spellcheck="false"
+	aria-describedby="secret-help"
 />
+<div id="secret-help" class="help-text">
+	Enter your 2FA secret (spaces and formatting will be automatically removed)
+</div>

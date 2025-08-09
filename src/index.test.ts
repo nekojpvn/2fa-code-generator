@@ -43,7 +43,7 @@ describe('2FA Code Generator functionality', () => {
 		const secretValue = 'PEAVA3WN4ZMBYQUS';
 		await userEvent.type(secretInput, secretValue);
 
-		const codeButton = await screen.findByLabelText('Code');
+		const codeButton = await screen.findByLabelText('Copy 2FA code to clipboard');
 		await userEvent.click(codeButton);
 
 		expect(await screen.findByText('Copied!')).toBeInTheDocument();

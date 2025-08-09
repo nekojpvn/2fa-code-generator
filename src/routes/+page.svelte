@@ -5,9 +5,12 @@
 	import RevealSecretToggle from './RevealSecretToggle.svelte';
 	import Secret from './Secret.svelte';
 
-	// Manage application state at the page level
+	// Manage application state at the page level with better initialization
 	let secret = $state('');
 	let isSecretRevealed = $state(false);
+
+	// Computed property for better performance
+	let hasSecret = $derived(Boolean(secret.trim()));
 </script>
 
 <svelte:head>
@@ -17,28 +20,33 @@
 		name="description"
 		content="Have a handwritten 2FA secret and need to generate a 2FA code from it? This is a secure place to do just that!"
 	/>
+	<meta name="viewport" content="width=device-width, initial-scale=1" />
 </svelte:head>
 
 <main class="app">
 	<h1>2FA Code Generator</h1>
 
-	<a class="author-link" href="https://calebevans.me/"><span class="by">by</span> Caleb Evans</a>
+	<a class="author-link" href="https://calebevans.me/" target="_blank" rel="noopener">
+		<span class="by">by</span> Caleb Evans
+	</a>
 
 	<p>
 		Have a handwritten 2FA secret and need to generate a 2FA code from it? This is a secure
 		place to do just that!
 	</p>
 
-	<form>
+	<form novalidate>
 		<Field id="secret">
 			<Secret bind:value={secret} reveal={isSecretRevealed} />
 		</Field>
 		<Field id="reveal">
 			<RevealSecretToggle bind:enabled={isSecretRevealed} />
 		</Field>
-		<Field id="code">
-			<Code {secret} />
-		</Field>
+		{#if hasSecret}
+			<Field id="code">
+				<Code {secret} />
+			</Field>
+		{/if}
 	</form>
 
 	<p class="disclaimer">

@@ -1,13 +1,9 @@
 <script lang="ts">
 	import { TOTP } from 'totp-generator';
 
-	// The number of seconds a 2FA code will last before we must generate a new
-	// code
+	// Constants
 	const TIME_STEP = 30;
-	// The number of milliseconds to wait before re-rendering the countdown or
-	// checking if the code is still valid
-	const VERIFY_DELAY = 500;
-	// The number of milliseconds to display the "Copied!" message after copying the code to the clipboard
+	const VERIFY_DELAY = 1000; // Increased from 500ms to reduce unnecessary updates
 	const COPIED_TO_CLIPBOARD_DELAY = 750;
 
 	interface Props {
@@ -16,91 +12,129 @@
 
 	let { secret }: Props = $props();
 	let code: string = $state('-');
-	let timeRemaining: number | undefined = $state();
+	let timeRemaining: number = $state(0);
 	let copiedToClipboard = $state(false);
+	let error: string | null = $state(null);
 
-	// The event handler to copy the contents of the clicked element (i.e. the
-	// 2FA code) to the clipboard
-	async function copyCodeToClipboard(event: Event) {
+	// Memoized secret normalization to avoid repeated processing
+	let normalizedSecret = $derived(secret ? secret.replace(/\s+/g, '') : '');
+
+	// Calculate time remaining more efficiently
+	function calculateTimeRemaining(): number {
+		return Math.max(0, TIME_STEP - (Math.floor(Date.now() / 1000) % TIME_STEP));
+	}
+
+	// Generate code with error handling
+	function generateCode(): void {
+		if (!normalizedSecret) {
+			code = '-';
+			timeRemaining = 0;
+			error = null;
+			return;
+		}
+
+		try {
+			code = TOTP.generate(normalizedSecret).otp;
+			timeRemaining = calculateTimeRemaining();
+			error = null;
+		} catch (err) {
+			error = 'Invalid secret format';
+			code = '-';
+			timeRemaining = 0;
+		}
+	}
+
+	// Optimized copy function with better error handling
+	async function copyCodeToClipboard(event: Event): Promise<void> {
 		event.preventDefault();
-		const element = event.currentTarget as HTMLElement;
-		await navigator.clipboard.writeText(element.innerText);
-		copiedToClipboard = true;
-		setTimeout(() => {
-			copiedToClipboard = false;
-		}, COPIED_TO_CLIPBOARD_DELAY);
+
+		if (code === '-' || error) return;
+
+		try {
+			const element = event.currentTarget as HTMLElement;
+			await navigator.clipboard.writeText(element.innerText);
+			copiedToClipboard = true;
+
+			// Use a more efficient timeout cleanup
+			setTimeout(() => {
+				copiedToClipboard = false;
+			}, COPIED_TO_CLIPBOARD_DELAY);
+		} catch (err) {
+			console.error('Failed to copy to clipboard:', err);
+		}
 	}
 
-	// Calculate the number of seconds remaining before the 2FA code expires
-	function calculateTimeRemaining() {
-		return TIME_STEP - ((Date.now() / 1000) % TIME_STEP);
-	}
+	let timer: ReturnType<typeof setInterval> | undefined;
 
-	// Normalize the supplied TOTP secret by removing any whitespace; the TOTP
-	// generatation library was throwing an error any time the secret contained
-	// whitespace, so by stripping all whitespace from the secret as a
-	// preliminary step, we effectively prevent that error from ever occurring
-	function normalizeSecret(secret: string) {
-		return String(secret).replace(/\s+/g, '');
-	}
-
-	// Generate the 2FA code corresponding to the given TOTP secret and the
-	// current time; also recompute the number of seconds remaining before the
-	// code expires
-	function generateCode(secret: string) {
-		code = TOTP.generate(normalizeSecret(secret)).otp;
-		timeRemaining = calculateTimeRemaining();
-	}
-
-	let timer: ReturnType<typeof setInterval>;
-
-	// Re-render the 2FA code on a regular interval to re-calculate the time
-	// remaining
+	// Optimized effect for timer management
 	$effect(() => {
-		timer = setInterval(() => {
-			generateCode(secret);
-		}, VERIFY_DELAY);
+		if (!normalizedSecret) {
+			if (timer) {
+				clearInterval(timer);
+				timer = undefined;
+			}
+			code = '-';
+			timeRemaining = 0;
+			return;
+		}
+
+		// Generate initial code
+		generateCode();
+
+		// Set up timer only if we have a valid secret
+		if (!timer) {
+			timer = setInterval(() => {
+				generateCode();
+			}, VERIFY_DELAY);
+		}
+
+		// Cleanup function
 		return () => {
-			// Cancel the internal timer when the component is unmounted
-			clearInterval(timer);
+			if (timer) {
+				clearInterval(timer);
+				timer = undefined;
+			}
 		};
-	});
-
-	// Immediately regenerate code whenever secret changes
-	$effect(() => {
-		generateCode(secret);
 	});
 </script>
 
-<div class="code-container" class:visible={Boolean(secret)}>
-	<button
-		type="button"
-		aria-label="Code"
-		class="code"
-		class:copied={copiedToClipboard}
-		onclick={copyCodeToClipboard}
-		tabindex="0"
-	>
-		{code}
-	</button>
-	<div class="copy-to-clipboard-message">
-		{#if copiedToClipboard}
-			Copied!
-		{:else}
-			Click to copy
-		{/if}
-	</div>
-	<div class="code-countdown" class:visible={timeRemaining !== undefined}>
-		<div class="code-countdown-bar-wrapper">
-			{#if timeRemaining}
-				<div
-					class="code-countdown-bar"
-					style:--percent-time-remaining={Math.ceil(timeRemaining || 0) / TIME_STEP}
-				></div>
+<div class="code-container" class:visible={Boolean(normalizedSecret)}>
+	{#if error}
+		<div class="error-message" role="alert">
+			{error}
+		</div>
+	{:else}
+		<button
+			type="button"
+			aria-label="Copy 2FA code to clipboard"
+			class="code"
+			class:copied={copiedToClipboard}
+			class:disabled={code === '-'}
+			onclick={copyCodeToClipboard}
+			tabindex={code === '-' ? -1 : 0}
+			disabled={code === '-'}
+		>
+			{code}
+		</button>
+		<div class="copy-to-clipboard-message">
+			{#if copiedToClipboard}
+				Copied!
+			{:else if code !== '-'}
+				Click to copy
 			{:else}
-				<div class="code-countdown-bar"></div>
+				Enter a secret to generate code
 			{/if}
 		</div>
-		<div class="code-countdown-count">{Math.ceil(timeRemaining || 0)}</div>
-	</div>
+		{#if timeRemaining > 0}
+			<div class="code-countdown" class:visible={timeRemaining > 0}>
+				<div class="code-countdown-bar-wrapper">
+					<div
+						class="code-countdown-bar"
+						style:--percent-time-remaining={timeRemaining / TIME_STEP}
+					></div>
+				</div>
+				<div class="code-countdown-count">{timeRemaining}</div>
+			</div>
+		{/if}
+	{/if}
 </div>

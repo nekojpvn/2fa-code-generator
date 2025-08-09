@@ -18,6 +18,18 @@
 		opacity: 1;
 	}
 }
+
+.error-message {
+	background-color: #fee;
+	color: #c33;
+	padding: 10px 15px;
+	border-radius: 5px;
+	border: 1px solid #fcc;
+	font-size: 0.9em;
+	margin: 10px 0;
+	text-align: center;
+}
+
 @keyframes flash {
 	0% {
 		filter: brightness(150%);
@@ -26,6 +38,7 @@
 		filter: brightness(100%);
 	}
 }
+
 .code {
 	position: relative;
 	border-width: 0;
@@ -35,14 +48,25 @@
 	font-family: var(--font-family-2fa-code);
 	font-size: inherit;
 	color: inherit;
-	&:hover,
+	transition: all 0.2s ease;
+
+	&:hover:not(:disabled),
 	&.copied {
 		background-color: var(--color-2fa-code-hover);
 		box-shadow: 0 0 0 2px var(--color-2fa-code-hover);
 		cursor: pointer;
 	}
+
 	&.copied {
 		animation: flash 750ms ease-in-out forwards;
+	}
+
+	&:disabled,
+	&.disabled {
+		opacity: 0.5;
+		cursor: not-allowed;
+		background-color: #f5f5f5;
+		color: #999;
 	}
 }
 
