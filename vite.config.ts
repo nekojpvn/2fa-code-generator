@@ -24,6 +24,36 @@ export default defineConfig(({ mode }) => ({
 			}
 		}
 	},
+	build: {
+		// Optimize bundle size
+		minify: 'terser',
+		terserOptions: {
+			compress: {
+				drop_console: mode === 'production',
+				drop_debugger: true
+			}
+		},
+		// Enable chunk splitting for better caching
+		rollupOptions: {
+			output: {
+				manualChunks: {
+					// Keep Svelte runtime separate for better caching
+					svelte: ['svelte', '@sveltejs/kit']
+				}
+			}
+		},
+		// Optimize chunk size
+		chunkSizeWarningLimit: 1000,
+		// Enable CSS code splitting
+		cssCodeSplit: true,
+		// Source maps only in development
+		sourcemap: mode === 'development'
+	},
+	// Optimize dependencies
+	optimizeDeps: {
+		// Force pre-bundling of ESM dependencies
+		force: mode === 'development'
+	},
 	test: {
 		environment: 'jsdom',
 		globals: true,
